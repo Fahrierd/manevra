@@ -1,0 +1,18 @@
+{
+  "name": "Manevra — günlük manevra oyunları",
+  "short_name": "Manevra",
+  "description": "Her gün yeni parkur: yarış, römork, iniş, vinç, feribot, rota, tempo ve forklift. İnternetsiz oynanır.",
+  "lang": "tr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14202e",
+  "theme_color": "#14202e",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
