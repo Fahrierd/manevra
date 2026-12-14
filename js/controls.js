@@ -20,7 +20,8 @@ export function createControls(root, spec) {
 
   // --- Steering ---
   let steerTouch = 0; // from arrows
-  if (spec.steer === 'arrows') {
+  let holdWheel = null;
+  if (spec.steer === 'arrows' || spec.steer === 'hold') {
     const wrap = div('ctl-arrows');
     const l = div('ctl-btn ctl-arrow', '◀');
     const r = div('ctl-btn ctl-arrow', '▶');
@@ -29,6 +30,12 @@ export function createControls(root, spec) {
     let lp = false, rp = false;
     holdable(l, (v) => { lp = v; steerTouch = (rp ? 1 : 0) - (lp ? 1 : 0); });
     holdable(r, (v) => { rp = v; steerTouch = (rp ? 1 : 0) - (lp ? 1 : 0); });
+    if (spec.steer === 'hold') {
+      // small non-interactive wheel that shows the current steering angle
+      holdWheel = div('ctl-wheel-mini');
+      holdWheel.innerHTML = `<svg viewBox="-50 -50 100 100"><circle r="42" fill="none" stroke="currentColor" stroke-width="10"/><circle r="9" fill="currentColor"/><path d="M-38 4 L-9 4 M9 4 L38 4 M0 9 L0 38" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><circle cx="0" cy="-42" r="7" fill="#ff6b3d"/></svg>`;
+      el.appendChild(holdWheel);
+    }
   } else if (spec.steer === 'wheel') {
     const wrap = div('ctl-wheel-wrap');
     const wheel = document.createElement('div');
@@ -146,6 +153,12 @@ export function createControls(root, spec) {
       if (kSteer) state.wheelAngle = clamp(state.wheelAngle + kSteer * dt * 4.5, -w.MAX, w.MAX);
       state.steer = state.wheelAngle / w.MAX;
       w.wheel.style.transform = `rotate(${state.wheelAngle}rad)`;
+    } else if (spec.steer === 'hold') {
+      // steer while a button/key is held, return to center when released
+      const want = clamp(steerTouch + kSteer, -1, 1);
+      const rate = want === 0 ? (spec.returnRate ?? 2.2) : Math.sign(want) !== Math.sign(state.steer) && state.steer !== 0 ? 3.0 : (spec.steerRate ?? 1.4);
+      state.steer += clamp(want - state.steer, -rate * dt, rate * dt);
+      holdWheel.style.transform = `rotate(${state.steer * 150}deg)`;
     } else if (spec.steer === 'arrows') {
       state.steer = clamp(steerTouch + kSteer, -1, 1);
     } else {

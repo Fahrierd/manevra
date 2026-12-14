@@ -69,6 +69,7 @@ export default {
   keys: [['W ↑', 'İLERİ'], ['S ↓', 'GERİ'], ['A D', 'DİREKSİYON'], ['SPACE', 'KALDIR/İNDİR'], ['C', 'KAMERA']],
   howTo: [
     'Sarı halkalı paleti al, rafta yanıp sönen yere koy. Forklift ARKA tekerlerden döner, kuyruğu savrulur.',
+    'Direksiyon: ◀ ▶ (ya da A/D) basılı tuttukça döner, bırakınca düzelir.',
     'Çatalları paletin ortasına hizala, dur ve KALDIR. Rafa düz gir, dur ve İNDİR.',
     'Çarpma +5 sn. Raftaki hizalama ne kadar iyiyse ceza o kadar az.',
     'Parmağını ekranda sürükleyerek kamerayı çevirebilirsin. En iyi süren sayılır.',
@@ -146,7 +147,7 @@ export default {
     const banner = (t, sub = '') => { $('fban').innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; $('fban').style.opacity = 1; banT = 1.4; };
 
     const ctl = createControls(root, {
-      steer: 'wheel',
+      steer: 'hold',
       buttons: [
         { id: 'lift', label: 'KALDIR', key: ' e', hold: false, big: true, color: '#c99a1a', onPress: () => liftToggle() },
         { id: 'fwd', label: 'D', sub: 'İLERİ', key: 'w arrowup', color: '#3fb56b' },

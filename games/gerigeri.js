@@ -199,7 +199,8 @@ export default {
   howTo: [
     'Römoku beyaz çerçeveli alana geri geri sok. Römorkun önü oktaki yöne bakmalı.',
     'Römork tamamen alanın içine girip durunca park biter. Alan yeşil olur.',
-    'Geri giderken direksiyonu çevirdiğin tarafın tersine döner, küçük hareketlerle düzelt.',
+    'Direksiyon: ◀ ▶ (ya da A/D) basılı tuttukça döner, bırakınca kendiliğinden düzelir.',
+    'Geri giderken römork, direksiyonu çevirdiğin tarafın tersine döner, kısa basışlarla düzelt.',
     'Ceza süreleri: ileri çekme (manevra) +5 sn, devrilen koni +5 sn, çarpma +10 sn, makas (römork kırılması) +10 sn.',
     'Parmağını ekranda sürükleyerek kamerayı çevirebilirsin. İstediğin kadar dene, en iyi sonucun sayılır.',
   ],
@@ -258,7 +259,7 @@ export default {
         <div class="hbox"><small>ÇARPMA</small><b id="gb">0</b></div>
       </div>
       <div class="banner" id="gban" style="opacity:0"></div>
-      <div class="hint" id="ghint">Direksiyonu çevir, <b>R</b>'ye basılı tutup geri git</div>`;
+      <div class="hint" id="ghint">◀ ▶ basılı tuttukça direksiyon döner · <b>R</b> ile geri git</div>`;
     root.appendChild(hud);
     const $ = (id) => hud.querySelector('#' + id);
     const gauge = gaugeEl('BAĞLANTI');
@@ -267,7 +268,7 @@ export default {
     const banner = (t, sub = '') => { $('gban').innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; $('gban').style.opacity = 1; banT = 1.5; };
 
     const ctl = createControls(root, {
-      steer: 'wheel',
+      steer: 'hold',
       buttons: [
         { id: 'rev', label: 'R', sub: 'GERİ', key: 's arrowdown', big: true, color: '#e5484d' },
         { id: 'fwd', label: 'D', sub: 'İLERİ', key: 'w arrowup', color: '#3fb56b' },
