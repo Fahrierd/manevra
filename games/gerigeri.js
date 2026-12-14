@@ -201,7 +201,8 @@ export default {
     'Römork tamamen alanın içine girip durunca park biter. Alan yeşil olur.',
     'Direksiyon: ◀ ▶ (ya da A/D) basılı tuttukça döner, bırakınca kendiliğinden düzelir.',
     'Geri giderken römork, direksiyonu çevirdiğin tarafın tersine döner, kısa basışlarla düzelt.',
-    'Ceza süreleri: ileri çekme (manevra) +5 sn, devrilen koni +5 sn, çarpma +10 sn, makas (römork kırılması) +10 sn.',
+    'Römork en fazla 30 cm taşabilir, açısı 15° içinde olmalı. Alan yeşile dönünce tuşları bırak, park biter.',
+    'Direksiyon çevirmek ceza değildir. Ceza süreleri: geri gittikten sonra 1,5 m\'den fazla ileri çekmek +3 sn, devrilen koni +5 sn, çarpma +10 sn, makas (römork kırılması) +10 sn.',
     'Parmağını ekranda sürükleyerek kamerayı çevirebilirsin. İstediğin kadar dene, en iyi sonucun sayılır.',
   ],
   scenario(seed) {
@@ -234,7 +235,7 @@ export default {
     const st = {
       x: SC.start.x, y: SC.start.y, h: SC.start.h, phi: SC.start.phi, v: 0, steer: 0,
       t: 0, started: false, done: false, pullups: 0, cones: 0, bumps: 0, knifes: 0,
-      wentBack: false, knifeOn: false, bumpCd: 0, still: 0, cam: 0,
+      wentBack: false, fwdDist: 0, knifeOn: false, bumpCd: 0, still: 0, cam: 0,
     };
     window.__S = st; window.__SC = SC; window.__GG = { collides: () => collides() };
     const hitchPt = () => [st.x - Math.cos(st.h) * TRUCK.hitch, st.y - Math.sin(st.h) * TRUCK.hitch];
@@ -254,7 +255,7 @@ export default {
     hud.innerHTML = `
       <div class="hud hud-time" id="gt">0.00</div>
       <div class="hud hud-boxes" id="gboxes">
-        <div class="hbox"><small>MANEVRA</small><b id="gp">0</b></div>
+        <div class="hbox"><small>İLERİ ÇEKME</small><b id="gp">0</b></div>
         <div class="hbox"><small>KONİ</small><b id="gc">0</b></div>
         <div class="hbox"><small>ÇARPMA</small><b id="gb">0</b></div>
       </div>
@@ -268,7 +269,7 @@ export default {
     const banner = (t, sub = '') => { $('gban').innerHTML = `${t}${sub ? `<small>${sub}</small>` : ''}`; $('gban').style.opacity = 1; banT = 1.5; };
 
     const ctl = createControls(root, {
-      steer: 'hold',
+      steer: 'hold', steerRate: 1.0,
       buttons: [
         { id: 'rev', label: 'R', sub: 'GERİ', key: 's arrowdown', big: true, color: '#e5484d' },
         { id: 'fwd', label: 'D', sub: 'İLERİ', key: 'w arrowup', color: '#3fb56b' },
@@ -343,8 +344,13 @@ export default {
       } else st.v *= Math.exp(-8 * dt);
 
       // pull-up counting
-      if (st.v < -0.3) st.wentBack = true;
-      if (st.v > 0.3 && st.wentBack) { st.wentBack = false; st.pullups++; banner('MANEVRA', '+5 sn'); }
+      // a pull-up counts only after reversing AND then really driving forward (≥ 1.5 m);
+      // small forward nudges to straighten up are free
+      if (st.v < -0.3) { st.wentBack = true; st.fwdDist = 0; }
+      if (st.v > 0 && st.wentBack) {
+        st.fwdDist += st.v * dt;
+        if (st.fwdDist >= 1.5) { st.wentBack = false; st.pullups++; banner('İLERİ ÇEKME', '+3 sn'); }
+      }
 
       // integrate with substeps
       const N = 4, h = dt / N;
@@ -390,12 +396,25 @@ export default {
       const corners = obbCorners(rb);
       const inside = corners.filter(([x, y]) => pointInObb(x, y, SC.zone)).length;
       const angErr = Math.abs(wrapAngle(st.phi - SC.zone.h));
-      const valid = inside === 4 && angErr < 0.17 && !(SC.type === 'tekne' && false);
+      // forgiving finish: corners may stick out 30 cm, angle up to 15°
+      const insideSoft = corners.filter(([x, y]) => pointInObb(x, y, SC.zone, 0.3)).length;
+      const valid = insideSoft === 4 && angErr < 0.26;
       zone.setState(valid ? 'ok' : inside > 0 ? 'partial' : 'idle');
-      if (valid && Math.abs(st.v) < 0.05 && st.started && !st.done) {
+      if (valid && Math.abs(st.v) < 0.08 && st.started && !st.done) {
         st.still += dt;
-        if (st.still > 0.7) finish(rb, angErr);
+        if (st.still > 0.5) finish(rb, angErr);
       } else st.still = 0;
+      // tell the player what is missing once the trailer is near the spot
+      if (st.started && !st.done && inside > 0) {
+        const [lx] = toLocal(rb.x, rb.y, SC.zone);
+        let tip;
+        if (valid) tip = Math.abs(st.v) < 0.08 ? 'Park ediliyor…' : '<b>Dur</b>: tuşları bırak, park bitsin';
+        else if (angErr >= 0.26) tip = `Römork eğri: ${Math.round(angErr * 180 / PI)}° (en fazla 15°)`;
+        else if (lx > 0.3) tip = 'Biraz daha <b>geri</b>';
+        else if (lx < -0.3) tip = 'Çok girdin, biraz <b>ileri</b>';
+        else tip = 'Römorku alanın ortasına kaydır';
+        $('ghint').innerHTML = tip; $('ghint').style.opacity = 1;
+      } else if (st.started) $('ghint').style.opacity = 0;
 
       // ----- render -----
       place(truck.group, st.x, st.y, st.h);
@@ -444,7 +463,7 @@ export default {
       const [lx, ly] = toLocal(rb.x, rb.y, SC.zone);
       const lat = Math.abs(ly);
       const acc = Math.round(clamp(100 - lat * 70 - (angErr * 180 / PI) * 3.5 - Math.max(0, Math.abs(lx) - 0.6) * 25, 0, 100));
-      const pen = st.pullups * 5 + st.cones * 5 + st.bumps * 10 + st.knifes * 10;
+      const pen = st.pullups * 3 + st.cones * 5 + st.bumps * 10 + st.knifes * 10;
       const total = st.t + pen;
       banner('PARK TAMAM!', `${acc}% isabet`);
       vibrate([20, 40, 20]);
@@ -456,7 +475,7 @@ export default {
         subline: `${SC.title} · ${acc}% isabet`,
         details: [
           ['Sürüş süresi', fmtTime(st.t, 1)],
-          ['İleri çekme', `${st.pullups} (+${st.pullups * 5} sn)`],
+          ['İleri çekme', `${st.pullups} (+${st.pullups * 3} sn)`],
           ['Koni', `${st.cones} (+${st.cones * 5} sn)`],
           ['Çarpma', `${st.bumps} (+${st.bumps * 10} sn)`],
           ['Makas', `${st.knifes} (+${st.knifes * 10} sn)`],
