@@ -2,6 +2,8 @@
 import { THREE, createStage, createLoop, buildVehicle, mat, box } from '../js/three-kit.js';
 import { createControls } from '../js/controls.js';
 import { makeRng, clamp, fmtTime, wrapAngle, vibrate } from '../js/core.js';
+import { sfx, loop as audioLoop } from '../js/audio.js';
+
 import { obbOverlap, circleObb, obbCorners, pointInObb, toLocal, place, obstacleMesh, decorMesh, zoneMesh } from '../js/lot-kit.js';
 
 const PI = Math.PI;
@@ -129,6 +131,7 @@ export default {
 
     const st = { x: G.start.x, y: G.start.y, h: G.start.h, v: 0, steer: 0, t: 0, started: false, done: false, carry: null, task: 0, bumps: 0, bumpCd: 0, offs: [], lift: 0, cam: 0, msg: '', msgT: 0 };
     window.__S = st;
+    const eng = audioLoop('forklift'), beeper = audioLoop('reverse');
     window.__F = { st, G, stagePallets, lift: () => liftToggle(), FORK_C };
 
     const bodyBox = () => { const c = (FL.front - FL.rear) / 2; return { x: st.x + Math.cos(st.h) * c, y: st.y + Math.sin(st.h) * c, h: st.h, l: FL.front + FL.rear, w: FL.w }; };
@@ -176,7 +179,7 @@ export default {
         p.picked = true; st.carry = p;
         if (!st.started) { st.started = true; ctx.attemptStarted(); }
         ctl.setLabel('lift', 'İNDİR');
-        banner('KALDIRILDI'); vibrate(20);
+        banner('KALDIRILDI'); vibrate(20); sfx.clank();
       } else {
         const t = G.targets[st.task];
         const lb = loadBox();
@@ -192,7 +195,7 @@ export default {
         rackPallets.push(p);
         st.carry = null; st.task++;
         ctl.setLabel('lift', 'KALDIR');
-        vibrate([15, 30, 15]);
+        vibrate([15, 30, 15]); sfx.thud();
         banner(off < 0.12 ? 'MÜKEMMEL' : off < 0.3 ? 'GÜZEL' : 'YERLEŞTİ', `${Math.round(off * 100)} cm sapma`);
         if (st.task >= G.nTasks) finish();
       }
@@ -254,7 +257,7 @@ export default {
         st.x += st.v * Math.cos(st.h) * h; st.y += st.v * Math.sin(st.h) * h; st.h += w * h;
         if (collides()) {
           Object.assign(st, prev);
-          if (Math.abs(st.v) > 0.3 && st.bumpCd <= 0) { st.bumps++; st.bumpCd = 1; banner('ÇARPTIN', '+5 sn'); vibrate(60); }
+          if (Math.abs(st.v) > 0.3 && st.bumpCd <= 0) { st.bumps++; st.bumpCd = 1; banner('ÇARPTIN', '+5 sn'); vibrate(60); sfx.bump(1); }
           st.v = 0; break;
         }
       }
@@ -292,6 +295,8 @@ export default {
       stageObj.followSun(fx, fy);
       renderer.render(scene, camera);
 
+      eng.set({ rpm: Math.abs(st.v) / 3, load: (fwd || rev) && !st.done ? 0.9 : 0.15 });
+      beeper.set({ active: st.v < -0.05 && !st.done });
       $('ft').textContent = fmtTime(st.t, 1);
       $('fp').textContent = `${Math.min(st.task + 1, G.nTasks)}/${G.nTasks}`;
       $('fb').textContent = st.bumps;

@@ -57,3 +57,31 @@ npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
 npx cap init Manevra com.fahri.manevra --web-dir .
 npx cap add ios && npx cap add android
 ```
+
+## Günlük bulmacalar nasıl değişiyor?
+Sunucu yok. Her cihaz bugünün tarihinden bir gün numarası hesaplar (13 Aralık 2026 = #1) ve
+`oyun adı + gün numarası`ndan bir tohum (seed) üretir. Oyunların üreticileri (parkur, senaryo, rüzgar,
+kuyruk...) bu tohumla çalışan sabit bir rastgele sayı üreteci kullanır; bu yüzden herkesin telefonunda,
+internetsiz bile, aynı gün birebir aynı bulmaca çıkar. Gece yarısı (cihazın saatine göre) numara artar.
+
+## Online skor tablosu (Supabase, ücretsiz)
+1. supabase.com'da yeni proje aç.
+2. SQL Editor'da şunu çalıştır:
+```sql
+create table public.scores (
+  id bigint generated always as identity primary key,
+  game text not null check (char_length(game) <= 20),
+  day int not null check (day between 1 and 100000),
+  name text not null check (char_length(name) between 1 and 16),
+  device text not null check (char_length(device) <= 40),
+  score double precision not null,
+  headline text check (char_length(headline) <= 30),
+  created_at timestamptz default now()
+);
+alter table public.scores enable row level security;
+create policy "herkes okur" on public.scores for select using (true);
+create policy "herkes ekler" on public.scores for insert with check (true);
+create index scores_game_day on public.scores (game, day);
+```
+3. Project Settings → API'den **Project URL** ve **anon public** anahtarını `js/config.js` içine yaz,
+   `python3 build.py` çalıştır, push et.

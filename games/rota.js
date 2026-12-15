@@ -2,6 +2,7 @@
 import { createCanvas, roundRect, FONT, DISPLAY } from '../js/canvas-kit.js';
 import { createLoop } from '../js/three-kit.js';
 import { makeRng, clamp, vibrate } from '../js/core.js';
+import { sfx } from '../js/audio.js';
 
 const TOWNS = ['Yeşilköy', 'Çınarlı', 'Karaağaç', 'Kumbaşı', 'Değirmendere', 'Yalıçiftlik', 'Taşköprü', 'Ilıcaköy', 'Gölyaka', 'Kocadere'];
 const PRIO_K = 3;
@@ -155,10 +156,10 @@ export default {
       if (route.includes(i)) { if (route[route.length - 1] === i) undo(); return; }
       const pos = route.length; // 1-based position of this stop
       const remainingPrio = [...M.prio].filter((p) => !route.includes(p) && p !== i).length;
-      if (!M.prio.has(i) && remainingPrio > Math.max(0, PRIO_K - pos)) { say('Önce ⚡ acil paketler'); vibrate(40); return; }
+      if (!M.prio.has(i) && remainingPrio > Math.max(0, PRIO_K - pos)) { say('Önce ⚡ acil paketler'); vibrate(40); sfx.beep(330); return; }
       if (!started) { started = true; ctx.attemptStarted(); }
       route.push(i);
-      vibrate(10);
+      vibrate(10); sfx.chirp();
       if (route.length === M.pts.length) {
         route.push(0);
         done = true;

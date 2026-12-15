@@ -175,3 +175,16 @@ details.how ul { padding-left: 18px; margin: 8px 0 0; }
 .pill-btn:disabled { opacity: .4; }
 @media (max-width: 480px) { .play .hud-time { top: calc(98px + var(--safe-t)); font-size: 38px; } }
 @media (pointer: coarse) { .keys { display: none; } }
+/* scoreboard */
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.tabs .chip { flex: none; cursor: pointer; }
+.lbtitle { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0 0 10px; text-transform: uppercase; }
+.lb { display: flex; flex-direction: column; gap: 4px; }
+.lbr { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: center; background: var(--card2); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+.lbr.me { background: #ffd9cb; outline: 2px solid var(--accent); }
+.lbn { font-weight: 800; text-align: center; }
+.lbname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbr b { font-family: var(--display); font-weight: 400; font-size: 18px; }
+.namebox { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.namerow { display: flex; gap: 8px; }
+.namerow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--ink); }

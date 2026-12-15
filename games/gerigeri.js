@@ -2,6 +2,8 @@
 import { THREE, createStage, createLoop, buildVehicle, buildTrailer, mat } from '../js/three-kit.js';
 import { createControls } from '../js/controls.js';
 import { makeRng, clamp, fmtTime, wrapAngle, vibrate } from '../js/core.js';
+import { sfx, loop as audioLoop } from '../js/audio.js';
+
 import { obbOverlap, circleObb, obbCorners, pointInObb, toLocal, place, obstacleMesh, circleMesh, coneMesh, decorMesh, zoneMesh, gaugeEl } from '../js/lot-kit.js';
 
 const TRAILERS = {
@@ -237,6 +239,7 @@ export default {
       t: 0, started: false, done: false, pullups: 0, cones: 0, bumps: 0, knifes: 0,
       wentBack: false, fwdDist: 0, knifeOn: false, bumpCd: 0, still: 0, cam: 0,
     };
+    const eng = audioLoop('truck'), beeper = audioLoop('reverse');
     window.__S = st; window.__SC = SC; window.__GG = { collides: () => collides() };
     const hitchPt = () => [st.x - Math.cos(st.h) * TRUCK.hitch, st.y - Math.sin(st.h) * TRUCK.hitch];
     const trailerAxle = () => { const [hx, hy] = hitchPt(); return [hx - Math.cos(st.phi) * TR.D, hy - Math.sin(st.phi) * TR.D]; };
@@ -349,7 +352,7 @@ export default {
       if (st.v < -0.3) { st.wentBack = true; st.fwdDist = 0; }
       if (st.v > 0 && st.wentBack) {
         st.fwdDist += st.v * dt;
-        if (st.fwdDist >= 1.5) { st.wentBack = false; st.pullups++; banner('İLERİ ÇEKME', '+3 sn'); }
+        if (st.fwdDist >= 1.5) { st.wentBack = false; st.pullups++; banner('İLERİ ÇEKME', '+3 sn'); sfx.chirp(); }
       }
 
       // integrate with substeps
@@ -370,11 +373,11 @@ export default {
         if (Math.abs(gamma) > LIM) {
           st.phi = st.h - Math.sign(gamma) * LIM;
           if (st.v < 0) st.v = 0;
-          if (!st.knifeOn) { st.knifeOn = true; st.knifes++; banner('MAKAS!', '+10 sn · ileri çek'); vibrate(80); }
+          if (!st.knifeOn) { st.knifeOn = true; st.knifes++; banner('MAKAS!', '+10 sn · ileri çek'); vibrate(80); sfx.clank(); }
         } else if (Math.abs(gamma) < 1.0) st.knifeOn = false;
         if (collides()) {
           Object.assign(st, prev);
-          if (Math.abs(st.v) > 0.25 && st.bumpCd <= 0) { st.bumps++; st.bumpCd = 1; banner('ÇARPTIN', '+10 sn'); vibrate(60); }
+          if (Math.abs(st.v) > 0.25 && st.bumpCd <= 0) { st.bumps++; st.bumpCd = 1; banner('ÇARPTIN', '+10 sn'); vibrate(60); sfx.bump(1); }
           st.v = 0;
           break;
         }
@@ -384,7 +387,7 @@ export default {
       for (const cn of coneObjs) {
         if (cn.down) continue;
         if (circleObb(cn.x, cn.y, cn.r, tb) || circleObb(cn.x, cn.y, cn.r, rb)) {
-          cn.down = true; st.cones++; banner('KONİ', '+5 sn'); vibrate(30);
+          cn.down = true; st.cones++; banner('KONİ', '+5 sn'); vibrate(30); sfx.cone();
           const dirA = Math.atan2(cn.y - tb.y, cn.x - tb.x);
           cn.m.rotation.set(0, -dirA, 0);
           cn.m.children.forEach((ch) => { ch.rotation.z = -PI / 2.2; ch.position.y = 0.25; });
@@ -450,6 +453,8 @@ export default {
       stage.followSun(fx, fy);
       renderer.render(scene, camera);
 
+      eng.set({ rpm: Math.abs(st.v) / 3.6, load: (fwd || rev) && !st.done ? 0.9 : 0.15 });
+      beeper.set({ active: st.v < -0.05 && !st.done });
       $('gt').textContent = fmtTime(st.t, 1);
       $('gp').textContent = st.pullups;
       $('gc').textContent = st.cones;

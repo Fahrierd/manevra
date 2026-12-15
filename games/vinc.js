@@ -3,6 +3,7 @@ import { createCanvas, roundRect, FONT, DISPLAY } from '../js/canvas-kit.js';
 import { createLoop } from '../js/three-kit.js';
 import { createControls } from '../js/controls.js';
 import { makeRng, clamp, fmtTime, vibrate } from '../js/core.js';
+import { sfx, loop } from '../js/audio.js';
 
 const HB = 30;          // boom height
 const CW = 6, CH = 2.6; // container size
@@ -71,12 +72,13 @@ export default {
     statics.push({ x0: -60, x1: -27, y0: 0, y1: 1.2, kind: 'none' });
 
     const S = {
-      tx: -13, tv: 0, l: 12, ld: 0, th: 0, w: 0,
-      att: null, task: 0, t: 0, started: false, done: false,
-      bumps: 0, hard: 0, offs: [], msg: '', msgT: 0, rest: false, cd: 0,
+      tx: -13, tv: 0, l: 12, ld: 0, px: -13, py: HB - 12, vx: 0, vy: 0, th: 0,
+      att: null, task: 0, t: 0, started: false, done: false, support: null, restT: 0,
+      bumps: 0, hard: 0, offs: [], msg: '', msgT: 0, rest: false, cd: 0, slack: 0,
     };
     window.__S = S;
     window.__V = { S, L, target: () => target(), lock: () => toggleLock() };
+    const motor = loop('motor');
 
     const ctl = createControls(root, {
       steer: 'arrows',
@@ -91,18 +93,8 @@ export default {
     const say = (m) => { S.msg = m; S.msgT = 1.3; };
 
     const hangH = () => SH + (S.att ? CH : 0);
-    const bob = () => [S.tx + S.l * Math.sin(S.th), HB - S.l * Math.cos(S.th)]; // spreader top-ish point
-    function hangRect() {
-      const [px, py] = bob();
-      return { x0: px - CW / 2, x1: px + CW / 2, y0: py - hangH(), y1: py };
-    }
-    function supportsUnder(r) {
-      // highest surface under rect
-      let top = -Infinity, which = null;
-      for (const f of floors) if (r.x1 > f.x0 && r.x0 < f.x1 && f.y > top) { top = f.y; which = { kind: 'floor', f }; }
-      for (const s of [...statics, ...quay]) if (r.x1 > s.x0 + 0.05 && r.x0 < s.x1 - 0.05 && s.y1 <= r.y0 + 0.5 && s.y1 > top) { top = s.y1; which = s; }
-      return { top, which };
-    }
+    const bob = () => [S.px, S.py]; // spreader top (rope attachment)
+    function hangRect() { return { x0: S.px - CW / 2, x1: S.px + CW / 2, y0: S.py - hangH(), y1: S.py }; }
 
     function target() {
       if (S.task >= L.tasks.length) return null;
@@ -113,98 +105,116 @@ export default {
 
     function toggleLock() {
       if (S.done) return;
-      const [px] = bob();
+      const px = S.px;
       if (!S.att) {
         if (!S.rest) { say('Önce konteynerin üstüne in'); return; }
-        const q = quay.find((c) => c.task === S.task && Math.abs((c.x0 + c.x1) / 2 - px) < 0.7);
+        const q = quay.find((c) => c.task === S.task && Math.abs((c.x0 + c.x1) / 2 - px) < 0.6 && S.support === c);
         if (!q) {
-          const any = quay.find((c) => Math.abs((c.x0 + c.x1) / 2 - px) < 0.7);
-          say(any ? 'Sıradaki konteyner bu değil' : 'Kilit oturmadı, ortala');
+          const any = quay.find((c) => S.support === c);
+          say(any && any.task !== S.task ? 'Sıradaki konteyner bu değil' : any ? 'Kilit oturmadı, ortala' : 'Önce konteynerin üstüne in');
+          sfx.beep(330);
           return;
         }
+        // twist-locks pull the spreader onto the container's corner castings
+        S.px = (q.x0 + q.x1) / 2; S.vx = 0;
         S.att = q; quay.splice(quay.indexOf(q), 1);
-        say('KİLİTLENDİ'); vibrate(20);
+        say('KİLİTLENDİ'); vibrate(20); sfx.clank();
         if (!S.started) { S.started = true; ctx.attemptStarted(); }
       } else {
         const tg = target();
         const r = hangRect();
         if (!S.rest) { say('Önce yere oturt'); return; }
-        if (!tg || Math.abs(px - tg.x) > 0.8 || Math.abs(r.y0 - tg.y) > 0.2) { say('Hedef burası değil'); return; }
+        if (!tg || Math.abs(px - tg.x) > 0.8 || Math.abs(r.y0 - tg.y) > 0.15) { say('Hedef burası değil'); sfx.beep(330); return; }
         const off = Math.abs(px - tg.x);
         S.offs.push(off);
         statics.push({ x0: px - CW / 2, x1: px + CW / 2, y0: r.y0, y1: r.y0 + CH, color: S.att.color, kind: 'c', placed: true });
         S.att = null; S.task++;
-        vibrate([15, 30, 15]);
+        vibrate([15, 30, 15]); sfx.clank();
         say(off < 0.1 ? 'MÜKEMMEL!' : off < 0.3 ? 'GÜZEL' : `${Math.round(off * 100)} cm kaydı`);
         if (S.task >= L.tasks.length) finish();
       }
     }
 
-    const loop = createLoop((dt) => {
+    const loopH = createLoop((dt) => {
       ctl.update(dt);
       const u = ctl.steer;
       const hoist = (ctl.held.up ? -1 : 0) + (ctl.held.down ? 1 : 0);
       if (!S.started && (u || hoist)) { S.started = true; ctx.attemptStarted(); }
       if (S.started && !S.done) S.t += dt;
-      const N = 8, h = dt / N;
+      const N = 10, h = dt / N;
       for (let i = 0; i < N; i++) step(h, u, hoist);
       if (S.msgT > 0) S.msgT -= dt;
       S.cd = Math.max(0, S.cd - dt);
+      motor.set({ level: Math.min(1, Math.abs(S.tv) / 3.2 + Math.abs(S.ld) / 2.2), pitch: Math.min(1, Math.abs(S.ld) / 2.2) });
       draw();
     });
 
+    // Position-based rope physics: the load is a box on an inextensible rope that can go slack.
     function step(h, u, hoist) {
-      // trolley
+      // trolley with limited acceleration
       const vt = u * 3.2;
-      const a = clamp((vt - S.tv) / h, -1.6, 1.6);
-      S.tv += a * h;
+      S.tv += clamp(vt - S.tv, -1.6 * h, 1.6 * h);
       S.tx = clamp(S.tx + S.tv * h, -26, 56);
       if (S.tx <= -26 || S.tx >= 56) S.tv = 0;
-      // hoist
-      const ldT = hoist * 2.2;
-      S.ld += clamp(ldT - S.ld, -6 * h, 6 * h);
-      const oldL = S.l;
+      // hoist (winch)
+      // load-sensing creep: lowering slows down automatically in the last 2.5 m above a surface
+      let want = hoist * 2.2;
+      if (hoist > 0) {
+        const r0 = hangRect();
+        let top = -50;
+        for (const b of [...statics, ...quay]) if (b.kind !== 'none' && r0.x1 > b.x0 && r0.x0 < b.x1 && b.y1 <= r0.y0 + 0.05) top = Math.max(top, b.y1);
+        for (const f of floors) if (r0.x1 > f.x0 && r0.x0 < f.x1) top = Math.max(top, f.y);
+        const gap = r0.y0 - top;
+        want = Math.min(want, clamp(0.35 + gap * 0.6, 0.35, 2.2));
+      }
+      S.ld += clamp(want - S.ld, -6 * h, 6 * h);
+      const d0 = Math.hypot(S.px - S.tx, S.py - HB);
       S.l = clamp(S.l + S.ld * h, 2.5, HB + 1);
-      const lDot = (S.l - oldL) / h;
-      // wind
-      const wa = L.wind + L.gust * Math.sin(S.t * 0.7 + 1) * Math.sin(S.t * 0.23);
-      // pendulum
-      const acc = -(9.81 / S.l) * Math.sin(S.th) - (a / S.l) * Math.cos(S.th) - 2 * (lDot / S.l) * S.w - 0.06 * S.w + (wa * (S.att ? 1 : 0.4) / S.l) * Math.cos(S.th);
-      S.w += acc * h;
-      S.th += S.w * h;
-      // collisions of hanging rect
-      S.rest = false;
-      let r = hangRect();
-      const sup = supportsUnder(r);
-      if (r.y0 <= sup.top + 0.03) {
-        // vertical contact → rest on top
-        if (r.y0 < sup.top) {
-          const vy = -(S.ld * Math.cos(S.th)) - S.l * S.w * Math.sin(S.th);
-          if (vy < -1.0 && S.cd <= 0) { S.hard++; S.cd = 1; say('SERT İNİŞ +5'); vibrate(60); }
-          const want = sup.top + hangH();
-          const nl = (HB - want) / Math.max(0.2, Math.cos(S.th));
-          S.l = Math.max(2.5, nl);
-          if (S.ld > 0) S.ld = 0;
-        }
-        S.w *= 0.85;
-        S.th *= 0.98;
-        S.rest = true;
-      }
-      // side collisions with boxes
-      r = hangRect();
-      for (const s of [...statics, ...quay]) {
-        if (s.kind === 'none') continue;
-        if (r.x1 > s.x0 && r.x0 < s.x1 && r.y0 < s.y1 - 0.08 && r.y1 > s.y0) {
-          const [px] = bob();
-          const pushL = r.x1 - s.x0, pushR = s.x1 - r.x0;
-          const nx = pushL < pushR ? px - pushL - 0.01 : px + pushR + 0.01;
-          const vx = S.tv + S.l * S.w * Math.cos(S.th);
-          if (Math.abs(vx) > 0.5 && S.cd <= 0) { S.bumps++; S.cd = 1; say('ÇARPTI +5'); vibrate(70); }
-          S.th = Math.asin(clamp((nx - S.tx) / S.l, -0.9, 0.9));
-          S.w = -S.w * 0.25;
-          r = hangRect();
+      if (S.ld > 0 && S.l > d0 + 0.35) S.l = d0 + 0.35; // don't pile up slack rope
+      // wind (gusty)
+      const wa = (L.wind + L.gust * Math.sin(S.t * 0.7 + 1) * Math.sin(S.t * 0.23)) * (S.att ? 1 : 0.4);
+      // integrate
+      const ox = S.px, oy = S.py;
+      S.vx += wa * h; S.vy -= 9.81 * h;
+      S.vx *= 1 - 0.05 * h; S.vy *= 1 - 0.02 * h;
+      S.px += S.vx * h; S.py += S.vy * h;
+      // rope constraint (taut only)
+      const dx = S.px - S.tx, dy = S.py - HB, d = Math.hypot(dx, dy);
+      S.slack = Math.max(0, S.l - d);
+      if (d > S.l) { S.px = S.tx + (dx / d) * S.l; S.py = HB + (dy / d) * S.l; }
+      // collisions
+      const preVx = (S.px - ox) / h, preVy = (S.py - oy) / h;
+      let bottom = null, side = false;
+      for (let it = 0; it < 2; it++) {
+        const r = hangRect();
+        const boxes = [...statics.filter((b) => b.kind !== 'none'), ...quay];
+        for (const f of floors) boxes.push({ x0: f.x0, x1: f.x1, y0: -50, y1: f.y, kind: 'floor' });
+        for (const b of boxes) {
+          if (!(r.x1 > b.x0 && r.x0 < b.x1 && r.y0 < b.y1 && r.y1 > b.y0)) continue;
+          const up = b.y1 - r.y0;
+          const left = r.x1 - b.x0, right = b.x1 - r.x0;
+          const px = Math.min(left, right);
+          if (up <= px + 0.05) { S.py += up; bottom = b; }
+          else { S.px += left < right ? -left : right; side = true; }
+          r.x0 = S.px - CW / 2; r.x1 = S.px + CW / 2; r.y0 = S.py - hangH(); r.y1 = S.py;
         }
       }
+      // velocities from positions (Verlet)
+      S.vx = (S.px - ox) / h; S.vy = (S.py - oy) / h;
+      if (bottom) {
+        if (preVy < -1.1 && S.cd <= 0) { S.hard++; S.cd = 1; say('SERT İNİŞ +5'); vibrate(60); sfx.bump(0.8); }
+        else if (preVy < -0.35 && S.restT <= 0) sfx.thud();
+        S.vy = Math.max(0, S.vy);
+        S.vx *= Math.exp(-12 * h); // friction
+        S.restT = 0.12; S.support = bottom;
+      } else S.restT -= h;
+      if (side) {
+        if (Math.abs(preVx) > 0.6 && S.cd <= 0) { S.bumps++; S.cd = 1; say('ÇARPTI +5'); vibrate(70); sfx.bump(1); }
+        S.vx *= -0.15;
+      }
+      S.rest = S.restT > 0;
+      if (!S.rest) S.support = null;
+      S.th = Math.atan2(S.px - S.tx, HB - S.py);
     }
 
     function finish() {
@@ -305,8 +315,13 @@ export default {
       g.fillStyle = '#23303d'; g.fillRect(X(S.tx - 1.5), Y(HB + 1.2), 3 * sc, 1.4 * sc);
       g.strokeStyle = '#1b2430'; g.lineWidth = Math.max(1, sc * 0.12);
       g.beginPath();
-      g.moveTo(X(S.tx - 0.8), Y(HB)); g.lineTo(X(px - 1.4), Y(py));
-      g.moveTo(X(S.tx + 0.8), Y(HB)); g.lineTo(X(px + 1.4), Y(py));
+      const sag = Math.min(3, S.slack * 0.8);
+      for (const k of [-1, 1]) {
+        const ax = S.tx + 0.8 * k, bx = px + 1.4 * k;
+        g.moveTo(X(ax), Y(HB));
+        if (sag > 0.05) g.quadraticCurveTo(X((ax + bx) / 2 + sag * 0.6 * k), Y((HB + py) / 2 - sag), X(bx), Y(py));
+        else g.lineTo(X(bx), Y(py));
+      }
       g.stroke();
       g.save();
       g.translate(X(px), Y(py));
@@ -364,6 +379,6 @@ export default {
       }
     }
 
-    return { destroy() { loop.stop(); ctl.destroy(); window.removeEventListener('keydown', onKey); cv.dispose(); } };
+    return { destroy() { loopH.stop(); motor.stop(); ctl.destroy(); window.removeEventListener('keydown', onKey); cv.dispose(); } };
   },
 };

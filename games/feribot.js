@@ -2,6 +2,7 @@
 import { createCanvas, roundRect, FONT, DISPLAY } from '../js/canvas-kit.js';
 import { createLoop } from '../js/three-kit.js';
 import { makeRng, clamp, vibrate } from '../js/core.js';
+import { sfx } from '../js/audio.js';
 
 const LANES = 5, LEN = 18;
 const LMAX = 16;
@@ -129,14 +130,14 @@ export default {
       if (done) return;
       const v = P.queue[qi];
       const T = TYPES[v.type];
-      if (isNarrow(lane) && !T.narrow) { shake = 0.4; shakeLane = lane; say('Bu şerit dar'); vibrate(40); return; }
-      if (fill[lane] + T.len > LEN) { shake = 0.4; shakeLane = lane; say('Sığmıyor'); vibrate(40); return; }
+      if (isNarrow(lane) && !T.narrow) { shake = 0.4; shakeLane = lane; say('Bu şerit dar'); vibrate(40); sfx.beep(330); return; }
+      if (fill[lane] + T.len > LEN) { shake = 0.4; shakeLane = lane; say('Sığmıyor'); vibrate(40); sfx.beep(330); return; }
       if (!started) { started = true; ctx.attemptStarted(); }
       lanes[lane].push({ ...v, pos: fill[lane], anim: 0 });
       fill[lane] += T.len;
       moment += T.w * laneOff(lane);
       qi++;
-      vibrate(12);
+      vibrate(12); sfx.thud();
       if (Math.abs(moment) > LMAX) { failed = true; return end(); }
       if (qi >= P.queue.length) return end();
       // can next fit anywhere?
@@ -186,7 +187,7 @@ export default {
         share: `⛴️ ${failed ? 'DEVRİLDİ 💥' : `${score}/100`} · ${loaded}/${P.queue.length} araç\n${rows.join('\n')}`,
         delay: 300,
       }), failed ? 900 : 500);
-      if (failed) say('GEMİ YATTI!');
+      if (failed) { say('GEMİ YATTI!'); sfx.crash(); } else sfx.horn();
     }
 
     // input

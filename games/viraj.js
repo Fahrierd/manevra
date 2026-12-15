@@ -2,6 +2,8 @@
 import { THREE, createStage, createLoop, buildVehicle, tree, mat, box } from '../js/three-kit.js';
 import { createControls } from '../js/controls.js';
 import { makeRng, clamp, fmtTime, wrapAngle, vibrate } from '../js/core.js';
+import { sfx, loop as audioLoop } from '../js/audio.js';
+
 
 const THEMES = {
   sahil: { name: 'Sahil', ground: 0x8fc46a, sky: 0x9fd3e6, tree: 0x3f8f4a, mount: 0x6f9a7a, surf: { asfalt: 0.7, toprak: 0.3, buz: 0 }, trees: 0.6 },
@@ -378,6 +380,8 @@ export default {
       cam: 0, onRampK: -1, rampY: 0, surfName: 'asfalt', offroad: false,
     };
     window.__S = S; window.__G = G;
+    const eng = audioLoop('engine'), skid = audioLoop('wind');
+    const GEARS = [0, 9, 17, 25, 33, 41, 60];
     const rec = [];
     let recT = 0;
 
@@ -525,7 +529,7 @@ export default {
               S.air = true; S.vz = vf * 0.2 + 2.5; S.alt = RAMP_H;
               const boost = 1.1;
               S.vx *= boost; S.vy *= boost;
-              vibrate(15);
+              vibrate(15); sfx.whoosh();
             }
             S.onRampK = rp.k;
           }
@@ -535,7 +539,7 @@ export default {
       } else {
         S.vz -= 20 * dt;
         S.alt += S.vz * dt;
-        if (S.alt <= 0) { S.alt = 0; S.air = false; S.onRampK = -1; if (S.vz < -9) vibrate(25); S.vz = 0; }
+        if (S.alt <= 0) { S.alt = 0; S.air = false; S.onRampK = -1; if (S.vz < -9) vibrate(25); if (S.vz < -4) sfx.thud(); S.vz = 0; }
       }
 
       // tree collisions
@@ -551,7 +555,7 @@ export default {
             const nx = ddx / (d || 1), ny = ddy / (d || 1);
             S.x += nx * (min - d); S.y += ny * (min - d);
             const vn = S.vx * nx + S.vy * ny;
-            if (vn < 0) { S.vx -= 1.4 * vn * nx; S.vy -= 1.4 * vn * ny; S.vx *= 0.45; S.vy *= 0.45; if (-vn > 4) vibrate(40); }
+            if (vn < 0) { S.vx -= 1.4 * vn * nx; S.vy -= 1.4 * vn * ny; S.vx *= 0.45; S.vy *= 0.45; if (-vn > 4) { vibrate(40); sfx.bump(Math.min(1, -vn / 12)); } }
           }
         }
       }
@@ -565,7 +569,7 @@ export default {
           S.lastCp = { x: pts[k][0], y: pts[k][1], h: Math.atan2(tang[k][1], tang[k][0]), idx: k };
           gates[S.cp].banner.children.forEach((c) => { if (c.material && S.cp < cps.length - 1) c.material.color.setHex(0x3fb56b); });
           S.cp++;
-          vibrate(15);
+          vibrate(15); sfx.checkpoint();
           let sub = '';
           let color = '#fff';
           if (ghost && ghost.splits && ghost.splits[S.cp - 1] != null) {
@@ -634,6 +638,15 @@ export default {
       car.group.visible = S.cam !== 2;
       renderer.render(scene, camera);
 
+      // sound
+      {
+        const sp = Math.abs(vf);
+        let gi = 0; while (gi < GEARS.length - 2 && sp > GEARS[gi + 1]) gi++;
+        const rpm = sp < 0.5 ? 0.05 : 0.25 + 0.75 * (sp - GEARS[gi]) / (GEARS[gi + 1] - GEARS[gi]);
+        eng.set({ rpm: S.done ? 0.05 : rpm, load: S.air ? 0.4 : gas ? 1 : 0.2 });
+        const slip = (Math.abs(vr) - 2.5) / 7;
+        skid.set({ level: S.air || S.done ? 0 : clamp(slip, 0, 1) * (onRoad ? 1 : 0.4), pitch: sname === 'buz' ? 0.9 : 0.55 });
+      }
       // HUD
       $('vt').textContent = fmtTime(S.t);
       $('vcp').textContent = `${S.cp}/${cps.length}`;

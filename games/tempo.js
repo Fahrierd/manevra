@@ -3,6 +3,7 @@ import { createCanvas, roundRect, FONT, DISPLAY } from '../js/canvas-kit.js';
 import { createLoop } from '../js/three-kit.js';
 import { createControls } from '../js/controls.js';
 import { makeRng, clamp, vibrate } from '../js/core.js';
+import { sfx } from '../js/audio.js';
 const fmtTime = (sec) => { const t = Math.max(0, Math.round(sec)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s2).padStart(2, '0')}` : `${m}:${String(s2).padStart(2, '0')}`; };
 
 const VT = 4.0;           // threshold speed m/s (4:10 /km)
@@ -78,7 +79,7 @@ export default {
     'Enerji biterse duvara çarparsın ve yavaşlarsın, %25 toparlanana kadar hızlanamazsın.',
     'Yokuşta ve rüzgara karşı efor vermek daha çok zaman kazandırır, inişte ve arkadan rüzgarda dinlen.',
     'Şeffaf koşucu tavşan: sabit tempoda en iyi derecesi. Onu geçmek için akıllı tempo şart.',
-    'Yarış hızlandırılmış oynanır (yaklaşık 1,5-2 dakika). En iyi süren sayılır.',
+    'Yarış hızlandırılmış oynanır (yaklaşık 1 dakika). En iyi süren sayılır.',
   ],
   scenario(seed) {
     const C = course(seed);
@@ -92,7 +93,7 @@ export default {
     const PC = pacer(C);
     const cv = createCanvas(root);
     const { g, view } = cv;
-    const TF = (C.D / (VT * 0.95)) / 105;   // sim seconds per real second
+    const TF = (C.D / (VT * 0.95)) / 60;    // sim seconds per real second (~1 minute races)
     const S = { x: 0, t: 0, wp: 100, e: 0.95, hr: 120, bonk: false, splits: [], done: false, started: false, msg: '', msgT: 0, px: 0, pt: 0 };
     window.__S = S;
 
@@ -100,7 +101,7 @@ export default {
       sliders: [{ id: 'eff', side: 'right', label: 'EFOR', min: 0.75, max: 1.2, value: 0.95, keysUp: ['arrowup', 'w'], keysDown: ['arrowdown', 's'], keyRate: 0.35 }],
     });
     const say = (m) => { S.msg = m; S.msgT = 1.6; };
-    let countdown = 3;
+    let countdown = 3, lastCd = 4, stepT = 0, heartT = 0;
 
     // precompute profile
     let emin = Infinity, emax = -Infinity;
@@ -110,7 +111,16 @@ export default {
 
     const loop = createLoop((dt) => {
       ctl.update(dt);
-      if (countdown > 0) { countdown -= dt; if (countdown <= 0) { S.started = true; ctx.attemptStarted(); say('START!'); vibrate(30); } draw(); return; }
+      if (countdown > 0) {
+        countdown -= dt;
+        if (Math.ceil(countdown) < lastCd && countdown > 0) { lastCd = Math.ceil(countdown); sfx.countdown(false); }
+        if (countdown <= 0) { S.started = true; ctx.attemptStarted(); say('START!'); vibrate(30); sfx.countdown(true); }
+        draw(); return;
+      }
+      if (!S.done) {
+        stepT -= dt * (2.4 + S.e * 1.2); if (stepT <= 0) { stepT = 1; sfx.step(); }
+        heartT -= dt; if (S.hr > 178 && heartT <= 0) { heartT = 0.75; sfx.heart(); }
+      }
       if (!S.done) {
         const steps = 10, h = (dt * TF) / steps;
         for (let i = 0; i < steps && !S.done; i++) {
@@ -119,7 +129,7 @@ export default {
           S.e = e;
           S.x += speedAt(C, S.x, e) * h; S.t += h;
           S.wp = stepEnergy(S.wp, e, h);
-          if (S.wp <= 0 && !S.bonk) { S.bonk = true; say('DUVAR!'); vibrate(120); }
+          if (S.wp <= 0 && !S.bonk) { S.bonk = true; say('DUVAR!'); vibrate(120); sfx.fail(); }
           if (S.bonk && S.wp > 25) { S.bonk = false; say('TOPARLANDIN'); }
           S.hr += ((128 + 62 * e) - S.hr) * Math.min(1, h / 25);
           if (S.splits.length < Math.floor(S.x / 1000) && S.x < C.D) {
@@ -127,7 +137,7 @@ export default {
             const k = S.splits.length - 1;
             const lap = S.t - (S.splits[k - 1] || 0);
             const dPc = S.t - PC.splits[k];
-            say(`${k + 1}. KM ${fmtTime(lap, 0)}`);
+            say(`${k + 1}. KM ${fmtTime(lap, 0)}`); sfx.checkpoint();
             S.subMsg = `${dPc <= 0 ? '−' : '+'}${Math.abs(dPc).toFixed(0)} sn tavşana göre`;
           }
           if (S.x >= C.D) { S.x = C.D; finish(); }

@@ -1,5 +1,5 @@
 // Manevra service worker: everything is cached for offline play.
-const VERSION = '6bed8ad740';
+const VERSION = '4e292069b6';
 const CACHE = 'manevra-' + VERSION;
 const ASSETS = [
   "./",
@@ -27,11 +27,14 @@ const ASSETS = [
   "./icons/icon-maskable-512.png",
   "./index.html",
   "./js/app.js",
+  "./js/audio.js",
   "./js/canvas-kit.js",
+  "./js/config.js",
   "./js/controls.js",
   "./js/core.js",
   "./js/lot-kit.js",
   "./js/registry.js",
+  "./js/scores.js",
   "./js/three-kit.js",
   "./manifest.webmanifest",
   "./vendor/three.module.min.js"

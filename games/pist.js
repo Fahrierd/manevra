@@ -3,6 +3,8 @@ import { createCanvas, roundRect, FONT, DISPLAY } from '../js/canvas-kit.js';
 import { createLoop } from '../js/three-kit.js';
 import { createControls } from '../js/controls.js';
 import { makeRng, clamp, vibrate } from '../js/core.js';
+import { sfx, loop as audioLoop } from '../js/audio.js';
+
 
 const D2R = Math.PI / 180;
 const KT = 0.514444;
@@ -82,6 +84,7 @@ export default {
     };
     // equilibrium-ish airspeed vector including wind
     window.__S = S;
+    const jet = audioLoop('jet'), air = audioLoop('wind');
     const headMs = C.head * KT;
     S.vx = VREF * Math.cos(3 * D2R) - headMs;
 
@@ -108,6 +111,9 @@ export default {
       const steps = 6, h = dt / steps;
       for (let i = 0; i < steps && !S.done; i++) step(h, thrIn, stick);
       if (S.msgT > 0) S.msgT -= dt;
+      const as = Math.hypot(S.vx + C.head * KT, S.vy);
+      jet.set({ level: S.done ? 0 : 0.35 + S.thr * 0.9, pitch: S.thr });
+      air.set({ level: S.done ? 0 : clamp(as / 80, 0, 1) * (S.phase === 'air' ? 0.8 : 0.4), pitch: clamp(as / 90, 0, 1) });
       draw();
     });
 
@@ -143,7 +149,7 @@ export default {
         S.maxG = Math.max(S.maxG, (L) / G);
         // callouts
         const ft = S.y * FT;
-        for (const c of [100, 50, 40, 30, 20, 10]) if (ft < c && !S.calls.has(c) && S.vy < 0) { S.calls.add(c); say(String(c)); }
+        for (const c of [100, 50, 40, 30, 20, 10]) if (ft < c && !S.calls.has(c) && S.vy < 0) { S.calls.add(c); say(String(c)); sfx.callout(c); }
         if (S.y <= 0) touchdown();
         if (S.y > 900 || S.x > C.len + 2500) crash('Pas geçtin', 'Pisti kaçırdın');
       } else {
@@ -168,12 +174,12 @@ export default {
       if (!S.td) S.td = { x: S.x, fpm, kt: (S.vx + C.head * KT) / KT, pitch: S.pitch };
       if (S.pitch > 11.5 && !S.tail) { S.tail = true; say('KUYRUK SÜRTTÜ'); }
       if (fpm > 560) {
-        S.bounces++; S.vy = -S.vy * 0.32; S.y = 0.05; say('ZIPLADI!'); vibrate(80);
+        S.bounces++; S.vy = -S.vy * 0.32; S.y = 0.05; say('ZIPLADI!'); vibrate(80); sfx.touchdown(false);
         return;
       }
       if (S.bounces) S.td = { ...S.td, settle: S.x };
       S.phase = 'ground'; S.y = 0;
-      vibrate(fpm < 200 ? 15 : 50);
+      vibrate(fpm < 200 ? 15 : 50); sfx.touchdown(fpm < 300);
       say(fpm < 150 ? 'YAĞ GİBİ!' : fpm < 300 ? 'GÜZEL!' : 'İNDİ');
     }
 
@@ -181,7 +187,7 @@ export default {
       if (S.done) return;
       S.done = true; S.crashed = true;
       say('KAZA');
-      vibrate(200);
+      vibrate(200); sfx.crash();
       ctx.finish({
         success: false, score: 0, headline: '0 puan', title, subline: sub,
         details: [['Meydan', `${C.name} ${C.rwy}`], ['Sonuç', title]],
