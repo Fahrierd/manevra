@@ -188,3 +188,10 @@ details.how ul { padding-left: 18px; margin: 8px 0 0; }
 .namebox { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .namerow { display: flex; gap: 8px; }
 .namerow input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--ink); }
+.welcome { text-align: left; }
+.wl { display: block; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.winput { width: 100%; font: inherit; font-size: 20px; font-weight: 600; padding: 14px; border-radius: 12px; border: 2px solid var(--line); background: #fff; color: var(--ink); -webkit-user-select: text; user-select: text; }
+.winput:focus { outline: none; border-color: var(--accent); }
+.namerow input, .toggle input { -webkit-user-select: text; user-select: text; }
+.shake { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }

@@ -21,6 +21,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [kind, id, extra] = h.split('/');
   const game = GAMES.find((g) => g.id === id);
+  if (!getName()) return renderWelcome();
   if (kind === 'g' && game) return renderIntro(game);
   if (kind === 'skor') return renderScores(id);
   if (kind === 'p' && game) {
@@ -31,6 +32,31 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 function go(hash) { location.hash = hash; }
+
+// ---------- FIRST LAUNCH ----------
+function renderWelcome() {
+  document.title = 'Manevra';
+  app.innerHTML = `
+  <div class="intro" style="--gc:#ff6b3d">
+    <div class="icard welcome">
+      <div class="logo" style="color:var(--ink);font-size:64px">MANEV<b>RA</b></div>
+      <div class="tagline" style="margin:10px 0 18px">Her gün yeni parkur, sekiz oyun. Arkadaşlarınla aynı skor tablosunda yarış.</div>
+      <label class="wl" for="nick0">Takma adın</label>
+      <input id="nick0" class="winput" maxlength="16" autocomplete="nickname" autocapitalize="words" placeholder="örn. Fahri">
+      <button class="btn btn-primary" id="go0" style="margin-top:12px">Başla</button>
+      <div class="sub" style="margin-top:12px;font-size:12px;color:var(--muted)">Skor tablosunda bu adla görüneceksin. Ayarlar'dan değiştirebilirsin.</div>
+    </div>
+  </div>`;
+  const inp = app.querySelector('#nick0');
+  const go0 = () => {
+    const v = inp.value.trim();
+    if (!v) { inp.focus(); inp.classList.add('shake'); setTimeout(() => inp.classList.remove('shake'), 400); return; }
+    setName(v); sfx.success(); route();
+  };
+  app.querySelector('#go0').onclick = go0;
+  inp.onkeydown = (e) => { if (e.key === 'Enter') go0(); };
+  setTimeout(() => inp.focus(), 100);
+}
 
 // ---------- HUB ----------
 function renderHub() {
@@ -195,6 +221,7 @@ function openStats(game) {
 function openSettings() {
   const s = store.settings;
   sheet(`<h2>Ayarlar</h2>
+    <label class="toggle"><span>Takma ad</span><input id="nm" maxlength="16" value="${esc(getName())}" style="width:140px;padding:8px 10px;border-radius:8px;border:2px solid var(--line);font-size:16px"></label>
     <label class="toggle"><span>Ses</span><input type="checkbox" id="snd" ${s.sound === false ? '' : 'checked'}></label>
     <label class="toggle"><span>Titreşim</span><input type="checkbox" id="hap" ${s.haptics === false ? '' : 'checked'}></label>
     <label class="toggle"><span>3D grafik kalitesi</span>
@@ -205,6 +232,7 @@ function openSettings() {
     el.querySelector('#q').value = s.quality || 'high';
     el.querySelector('#hap').onchange = (e) => store.setSetting('haptics', e.target.checked);
     el.querySelector('#snd').onchange = (e) => setMuted(!e.target.checked);
+    el.querySelector('#nm').onchange = (e) => { if (e.target.value.trim()) { setName(e.target.value); toast('Ad kaydedildi'); } };
     el.querySelector('#gh').onchange = (e) => store.setSetting('ghosts', e.target.checked);
     el.querySelector('#q').onchange = (e) => store.setSetting('quality', e.target.value);
     el.querySelector('[data-close]').onclick = close;

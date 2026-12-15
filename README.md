@@ -83,5 +83,6 @@ create policy "herkes okur" on public.scores for select using (true);
 create policy "herkes ekler" on public.scores for insert with check (true);
 create index scores_game_day on public.scores (game, day);
 ```
-3. Project Settings → API'den **Project URL** ve **anon public** anahtarını `js/config.js` içine yaz,
+3. Project Settings → API Keys'ten **Project URL** ve **publishable** anahtarı `js/config.js` içine yaz
+   (şu an bağlı proje: `krobsmjhxxdhkhmuezia`),
    `python3 build.py` çalıştır, push et.

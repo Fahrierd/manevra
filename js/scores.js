@@ -3,6 +3,8 @@ import { ONLINE } from './config.js';
 import { store } from './core.js';
 
 const QKEY = 'manevra.queue';
+// publishable keys go only in the apikey header; legacy JWT keys also as Bearer
+const headers = (extra = {}) => ({ apikey: ONLINE.key, ...(ONLINE.key.startsWith('eyJ') ? { Authorization: `Bearer ${ONLINE.key}` } : {}), ...extra });
 export const online = () => !!(ONLINE.url && ONLINE.key);
 
 export function deviceId() {
@@ -44,7 +46,7 @@ export async function flush() {
     try {
       const res = await fetch(`${ONLINE.url}/rest/v1/scores`, {
         method: 'POST',
-        headers: { apikey: ONLINE.key, Authorization: `Bearer ${ONLINE.key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        headers: headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
         body: JSON.stringify({ game: item.game, day: item.day, score: item.score, headline: item.headline, name: getName(), device: deviceId() }),
       });
       if (!res.ok && res.status >= 500) left.push(item);
@@ -60,7 +62,7 @@ export async function board(game, day) {
   if (!online()) throw new Error('offline-config');
   const order = game.better === 'lower' ? 'asc' : 'desc';
   const url = `${ONLINE.url}/rest/v1/scores?game=eq.${encodeURIComponent(game.id)}&day=eq.${day}&select=name,score,headline,device&order=score.${order}&limit=500`;
-  const res = await fetch(url, { headers: { apikey: ONLINE.key, Authorization: `Bearer ${ONLINE.key}` } });
+  const res = await fetch(url, { headers: headers() });
   if (!res.ok) throw new Error('http ' + res.status);
   const rows = await res.json();
   const seen = new Set(), out = [];
