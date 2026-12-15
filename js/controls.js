@@ -109,7 +109,7 @@ export function createControls(root, spec) {
       b._el = btn;
       stack.appendChild(btn);
       if (b.hold !== false) holdable(btn, (v) => { state.held[b.id] = v; if (v && b.onPress) b.onPress(); });
-      else on(btn, 'pointerdown', (e) => { e.preventDefault(); b.onPress && b.onPress(); btn.classList.add('flash'); setTimeout(() => btn.classList.remove('flash'), 120); });
+      else on(btn, 'pointerdown', (e) => { e.preventDefault(); const t = performance.now(); if (t - (b._last || 0) < 350) return; b._last = t; b.onPress && b.onPress(); btn.classList.add('flash'); setTimeout(() => btn.classList.remove('flash'), 120); });
     }
     el.appendChild(stack);
   };

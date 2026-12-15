@@ -126,8 +126,12 @@ export default {
       }
     }
 
-    function place(lane) {
+    let lastPlace = 0;
+    function place(lane, fromTouch) {
       if (done) return;
+      const tnow = performance.now();
+      if (fromTouch && tnow - lastPlace < 350) return;
+      lastPlace = tnow;
       const v = P.queue[qi];
       const T = TYPES[v.type];
       if (isNarrow(lane) && !T.narrow) { shake = 0.4; shakeLane = lane; say('Bu şerit dar'); vibrate(40); sfx.beep(330); return; }
@@ -197,7 +201,7 @@ export default {
       const x = e.clientX - b.left, y = e.clientY - b.top;
       const d = layout.deck;
       if (x > d.x - 10 && x < d.x + d.w + 10 && y > d.y - d.cell * 2 && y < d.y + d.h + d.cell * 2) {
-        place(clamp(Math.floor((x - d.x) / d.lw), 0, LANES - 1));
+        place(clamp(Math.floor((x - d.x) / d.lw), 0, LANES - 1), true);
       }
     };
     canvas.addEventListener('pointerdown', pd);

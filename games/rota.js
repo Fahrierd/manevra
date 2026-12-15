@@ -153,7 +153,7 @@ export default {
 
     function tap(i) {
       if (done || i === 0) return;
-      if (route.includes(i)) { if (route[route.length - 1] === i) undo(); return; }
+      if (route.includes(i)) return; // use the Geri al button to undo
       const pos = route.length; // 1-based position of this stop
       const remainingPrio = [...M.prio].filter((p) => !route.includes(p) && p !== i).length;
       if (!M.prio.has(i) && remainingPrio > Math.max(0, PRIO_K - pos)) { say('Önce ⚡ acil paketler'); vibrate(40); sfx.beep(330); return; }

@@ -1,5 +1,5 @@
 // Manevra service worker: everything is cached for offline play.
-const VERSION = '8453d713f2';
+const VERSION = '04552de958';
 const CACHE = 'manevra-' + VERSION;
 const ASSETS = [
   "./",
